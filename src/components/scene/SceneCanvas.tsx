@@ -10,17 +10,25 @@ import {
   SlopeId,
 } from '../../config/buildingConfig';
 import { CameraPreset } from '../../config/cameraPresets';
+import {
+  AppTab,
+  PitCoverMode,
+  PvSelection,
+  PvTiltMode,
+} from '../../config/pvConfig';
 import { SolarPosition } from '../../utils/solarCalc';
 import { BuildingStructure } from './BuildingStructure';
 import { InteriorFurnishings } from './InteriorFurnishings';
 import { LayerVisibility, LShapedRoof } from './LShapedRoof';
 import { SiteEnvironment } from './SiteEnvironment';
+import { SolarBackupSystem } from './SolarBackupSystem';
 
 export type AmbientPreset = 'sunny' | 'sunset' | 'night';
 export type QualityMode = 'fluido' | 'alto';
 
 interface SceneCanvasProps {
   theme: 'light' | 'dark';
+  activeTab: AppTab;
   qualityMode: QualityMode;
   roofVisibility: LayerVisibility;
   roofOpacity: number;
@@ -39,6 +47,13 @@ interface SceneCanvasProps {
   presetTrigger: number;
   onUserOrbitStart: () => void;
   onAzimuthDomUpdate: (deg: number) => void;
+  pvTiltMode: PvTiltMode;
+  pitCoverMode: PitCoverMode;
+  colorStrings: boolean;
+  showEnergyFlow: boolean;
+  showPvLabels: boolean;
+  pvSelection: PvSelection | null;
+  onSelectPv: (sel: PvSelection) => void;
 }
 
 /** Controlador de transición suave de cámara y reporte de azimut directo al DOM (0 setState en useFrame) */
@@ -210,6 +225,7 @@ function SolarLightRig({
 export function SceneCanvas(props: SceneCanvasProps) {
   const {
     theme,
+    activeTab,
     qualityMode,
     roofVisibility,
     roofOpacity,
@@ -228,6 +244,13 @@ export function SceneCanvas(props: SceneCanvasProps) {
     presetTrigger,
     onUserOrbitStart,
     onAzimuthDomUpdate,
+    pvTiltMode,
+    pitCoverMode,
+    colorStrings,
+    showEnergyFlow,
+    showPvLabels,
+    pvSelection,
+    onSelectPv,
   } = props;
 
   const isNight = ambientPreset === 'night' || !solar.isDaylight;
@@ -325,7 +348,24 @@ export function SceneCanvas(props: SceneCanvasProps) {
           waitingLightsOn={waitingLightsOn}
           clinicLightsOn={clinicLightsOn}
         />
-        <SiteEnvironment showVegetation={showVegetation} />
+        <SiteEnvironment
+          showVegetation={showVegetation}
+          showBatteryPitHole={activeTab === 'pv'}
+        />
+        {activeTab === 'pv' && (
+          <SolarBackupSystem
+            tiltMode={pvTiltMode}
+            pitCoverMode={pitCoverMode}
+            colorStrings={colorStrings}
+            showEnergyFlow={showEnergyFlow}
+            showPvLabels={showPvLabels}
+            isNight={isNight}
+            anyLightsOn={waitingLightsOn || clinicLightsOn}
+            selection={pvSelection}
+            onSelect={onSelectPv}
+            theme={theme}
+          />
+        )}
         {showLabels && (
           <SceneLabels
             theme={theme}

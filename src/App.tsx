@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RoofSlopeSpec, SlopeId, BUILDING_CONFIG } from './config/buildingConfig';
 import { CAMERA_PRESETS, CameraPresetId } from './config/cameraPresets';
+import {
+  AppTab,
+  PitCoverMode,
+  PvSelection,
+  PvTiltMode,
+} from './config/pvConfig';
 import { calculateSolarPosition } from './utils/solarCalc';
 import { LayerVisibility } from './components/scene/LShapedRoof';
 import {
@@ -11,6 +17,7 @@ import {
 import { HudPanel } from './components/hud/HudPanel';
 import { CompassRose } from './components/hud/CompassRose';
 import { RoofSlopeCard } from './components/hud/RoofSlopeCard';
+import { PvInspectionCard } from './components/hud/PvInspectionCard';
 
 const THEME_STORAGE_KEY = 'swingenergy-3d-theme';
 
@@ -31,6 +38,9 @@ export function App() {
       // Ignore storage restrictions
     }
   }, [theme]);
+
+  // Pestaña activa: Modelo Base vs Respaldo Fotovoltaico
+  const [activeTab, setActiveTab] = useState<AppTab>('base');
 
   // Calidad de renderizado (Fluido por defecto)
   const [qualityMode, setQualityMode] = useState<QualityMode>('fluido');
@@ -76,6 +86,14 @@ export function App() {
   const [selectedSlopeSpec, setSelectedSlopeSpec] = useState<RoofSlopeSpec | null>(null);
   const [hoveredSlope, setHoveredSlope] = useState<SlopeId | null>(null);
 
+  // Estado Respaldo Fotovoltaico
+  const [pvTiltMode, setPvTiltMode] = useState<PvTiltMode>('horiz-3');
+  const [pitCoverMode, setPitCoverMode] = useState<PitCoverMode>('open');
+  const [colorStrings, setColorStrings] = useState<boolean>(false);
+  const [showEnergyFlow, setShowEnergyFlow] = useState<boolean>(true);
+  const [showPvLabels, setShowPvLabels] = useState<boolean>(false);
+  const [pvSelection, setPvSelection] = useState<PvSelection | null>(null);
+
   const solar = useMemo(
     () =>
       calculateSolarPosition(
@@ -98,15 +116,33 @@ export function App() {
     if (id === 'ground-cut' || id === 'waiting-room' || id === 'clinic') {
       setRoofVisibility('hidden');
       setUpperVisibility('hidden');
-    } else if (id === 'roof-solar' || id === 'aerial' || id === 'pedestrian') {
+    } else if (
+      id === 'roof-solar' ||
+      id === 'aerial' ||
+      id === 'pedestrian' ||
+      id.startsWith('pv-')
+    ) {
       setRoofVisibility('visible');
       setRoofOpacity(1.0);
       setUpperVisibility('visible');
     }
   };
 
+  const handleTabChange = (tab: AppTab) => {
+    setActiveTab(tab);
+    if (tab === 'base') {
+      setPvSelection(null);
+      if (activePresetId?.startsWith('pv-')) {
+        handleSelectPreset('aerial');
+      }
+    } else {
+      setSelectedSlopeSpec(null);
+      handleSelectPreset('pv-general');
+    }
+  };
+
   const handleResetView = () => {
-    handleSelectPreset('aerial');
+    handleSelectPreset(activeTab === 'pv' ? 'pv-general' : 'aerial');
   };
 
   const handleAmbientPresetChange = (preset: AmbientPreset) => {
@@ -118,10 +154,44 @@ export function App() {
     }
   };
 
+  const tabContainerClass =
+    theme === 'dark'
+      ? 'border-slate-700/80 bg-slate-900/85 text-slate-200'
+      : 'border-slate-200/90 bg-white/88 text-slate-700';
+
   return (
     <div className="relative h-screen w-screen overflow-hidden select-none">
+      {/* Barra superior flotante de 2 pestañas */}
+      <div
+        className={`fixed top-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-xl border p-1 shadow-lg backdrop-blur-md transition-colors ${tabContainerClass}`}
+      >
+        {(
+          [
+            ['base', 'Modelo Base'],
+            ['pv', 'Respaldo Fotovoltaico'],
+          ] as [AppTab, string][]
+        ).map(([tabId, label]) => {
+          const isActive = activeTab === tabId;
+          return (
+            <button
+              key={tabId}
+              type="button"
+              onClick={() => handleTabChange(tabId)}
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+                isActive
+                  ? 'bg-amber-500 text-slate-950 shadow-sm'
+                  : 'hover:bg-current/10'
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
       <SceneCanvas
         theme={theme}
+        activeTab={activeTab}
         qualityMode={qualityMode}
         roofVisibility={roofVisibility}
         roofOpacity={roofOpacity}
@@ -140,11 +210,22 @@ export function App() {
         presetTrigger={presetTrigger}
         onUserOrbitStart={handleUserOrbitStart}
         onAzimuthDomUpdate={handleAzimuthDomUpdate}
+        pvTiltMode={pvTiltMode}
+        pitCoverMode={pitCoverMode}
+        colorStrings={colorStrings}
+        showEnergyFlow={showEnergyFlow}
+        showPvLabels={showPvLabels}
+        pvSelection={pvSelection}
+        onSelectPv={(sel) => {
+          setSelectedSlopeSpec(null);
+          setPvSelection(sel);
+        }}
       />
 
       <HudPanel
         theme={theme}
         onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+        activeTab={activeTab}
         qualityMode={qualityMode}
         onQualityModeChange={setQualityMode}
         roofVisibility={roofVisibility}
@@ -185,6 +266,16 @@ export function App() {
         onToggleWaitingLights={() => setWaitingLightsOn((v) => !v)}
         clinicLightsOn={clinicLightsOn}
         onToggleClinicLights={() => setClinicLightsOn((v) => !v)}
+        pvTiltMode={pvTiltMode}
+        onPvTiltModeChange={setPvTiltMode}
+        pitCoverMode={pitCoverMode}
+        onPitCoverModeChange={setPitCoverMode}
+        colorStrings={colorStrings}
+        onToggleColorStrings={() => setColorStrings((v) => !v)}
+        showEnergyFlow={showEnergyFlow}
+        onToggleEnergyFlow={() => setShowEnergyFlow((v) => !v)}
+        showPvLabels={showPvLabels}
+        onTogglePvLabels={() => setShowPvLabels((v) => !v)}
       />
 
       <CompassRose
@@ -198,6 +289,14 @@ export function App() {
           slope={selectedSlopeSpec}
           theme={theme}
           onClose={() => setSelectedSlopeSpec(null)}
+        />
+      )}
+
+      {activeTab === 'pv' && pvSelection && (
+        <PvInspectionCard
+          selection={pvSelection}
+          theme={theme}
+          onClose={() => setPvSelection(null)}
         />
       )}
     </div>

@@ -4,7 +4,11 @@ export type CameraPresetId =
   | 'ground-cut'
   | 'waiting-room'
   | 'clinic'
-  | 'roof-solar';
+  | 'roof-solar'
+  | 'pv-general'
+  | 'pv-panels'
+  | 'pv-inverter'
+  | 'pv-pit';
 
 export interface CameraPreset {
   id: CameraPresetId;
@@ -49,5 +53,29 @@ export const CAMERA_PRESETS: CameraPreset[] = [
     label: 'Cubierta (Solar)',
     position: [-11, 18.5, 13.5],
     target: [1.5, 6.8, 0.5],
+  },
+  {
+    id: 'pv-general',
+    label: 'PV General',
+    position: [-17.5, 7.2, 13.5],
+    target: [-3.2, 3.2, 6.2],
+  },
+  {
+    id: 'pv-panels',
+    label: 'Paneles (5×3S)',
+    position: [0.0, 6.6, 17.8],
+    target: [0.0, 5.1, 8.8],
+  },
+  {
+    id: 'pv-inverter',
+    label: 'Inversor y DC',
+    position: [-13.8, 2.2, 4.9],
+    target: [-9.6, 1.55, 4.35],
+  },
+  {
+    id: 'pv-pit',
+    label: 'Fosa Baterías',
+    position: [-13.2, 2.35, 5.8],
+    target: [-11.15, -0.35, 4.3],
   },
 ];

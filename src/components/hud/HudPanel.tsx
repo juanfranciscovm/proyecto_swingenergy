@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Activity,
   Camera,
   ChevronLeft,
   ChevronRight,
@@ -7,13 +8,16 @@ import {
   Layers,
   Lightbulb,
   Moon,
+  Palette,
   RotateCcw,
   Sun,
   Sunset,
   Trees,
   Tag,
+  Zap,
 } from 'lucide-react';
 import { CAMERA_PRESETS, CameraPresetId } from '../../config/cameraPresets';
+import { AppTab, PitCoverMode, PvTiltMode } from '../../config/pvConfig';
 import { MONTHS_ES, SolarPosition } from '../../utils/solarCalc';
 import { LayerVisibility } from '../scene/LShapedRoof';
 import { AmbientPreset, QualityMode } from '../scene/SceneCanvas';
@@ -21,6 +25,7 @@ import { AmbientPreset, QualityMode } from '../scene/SceneCanvas';
 interface HudPanelProps {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
+  activeTab: AppTab;
   qualityMode: QualityMode;
   onQualityModeChange: (q: QualityMode) => void;
   roofVisibility: LayerVisibility;
@@ -47,6 +52,16 @@ interface HudPanelProps {
   onToggleWaitingLights: () => void;
   clinicLightsOn: boolean;
   onToggleClinicLights: () => void;
+  pvTiltMode: PvTiltMode;
+  onPvTiltModeChange: (m: PvTiltMode) => void;
+  pitCoverMode: PitCoverMode;
+  onPitCoverModeChange: (m: PitCoverMode) => void;
+  colorStrings: boolean;
+  onToggleColorStrings: () => void;
+  showEnergyFlow: boolean;
+  onToggleEnergyFlow: () => void;
+  showPvLabels: boolean;
+  onTogglePvLabels: () => void;
 }
 
 function formatHour(h: number): string {
@@ -244,7 +259,7 @@ export function HudPanel(props: HudPanelProps) {
             </button>
           </div>
           <div className="grid grid-cols-2 gap-1.5">
-            {CAMERA_PRESETS.map((preset) => (
+            {CAMERA_PRESETS.filter((p) => !p.id.startsWith('pv-')).map((preset) => (
               <button
                 key={preset.id}
                 type="button"
@@ -258,6 +273,135 @@ export function HudPanel(props: HudPanelProps) {
             ))}
           </div>
         </section>
+
+        {/* 2b. Sección Respaldo Fotovoltaico (solo en pestaña PV) */}
+        {props.activeTab === 'pv' && (
+          <section className={`rounded-xl border p-2.5 ${sectionBg}`}>
+            <div className="mb-2 flex items-center gap-1.5 font-semibold">
+              <Zap className="h-3.5 w-3.5 text-amber-500" />
+              <span>Respaldo Fotovoltaico</span>
+            </div>
+
+            <div className="mb-2 space-y-0.5 rounded-lg bg-current/5 p-2 text-[10px] leading-relaxed">
+              <div>
+                <strong>Generación:</strong> 15 × 700 W = 10.5 kWp (5P3S)
+              </div>
+              <div>
+                <strong>Inversor:</strong> Híbrido 12 kW
+              </div>
+              <div>
+                <strong>Banco:</strong> 4 × 12 V 300 Ah = 14.4 kWh (48 V · 4S)
+              </div>
+            </div>
+
+            <div className="mb-2 grid grid-cols-2 gap-1.5">
+              {CAMERA_PRESETS.filter((p) => p.id.startsWith('pv-')).map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => props.onSelectPreset(preset.id)}
+                  className={`rounded-lg border px-2 py-1.5 text-left text-[11px] transition ${
+                    props.activePresetId === preset.id ? btnActive : btnInactive
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Referencia de 3° */}
+            <div className="mb-2">
+              <div className="mb-1 text-[11px] opacity-80">Referencia de 3°</div>
+              <div className="grid grid-cols-2 gap-1">
+                {(
+                  [
+                    ['horiz-3', '3° horiz. (visera)'],
+                    ['vert-3', '3° vert. (fachada)'],
+                  ] as [PvTiltMode, string][]
+                ).map(([mode, lbl]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => props.onPvTiltModeChange(mode)}
+                    className={`rounded-lg border px-1.5 py-1 text-[10px] transition ${
+                      props.pvTiltMode === mode ? btnActive : btnInactive
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Tapa de fosa */}
+            <div className="mb-2">
+              <div className="mb-1 text-[11px] opacity-80">Tapa de fosa</div>
+              <div className="grid grid-cols-3 gap-1">
+                {(
+                  [
+                    ['open', 'Abierta'],
+                    ['translucent', 'Semitransp.'],
+                    ['closed', 'Cerrada'],
+                  ] as [PitCoverMode, string][]
+                ).map(([mode, lbl]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => props.onPitCoverModeChange(mode)}
+                    className={`rounded-lg border px-1.5 py-1 text-[10px] transition ${
+                      props.pitCoverMode === mode ? btnActive : btnInactive
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Toggles de inspección PV */}
+            <div className="space-y-1.5 pt-0.5">
+              <button
+                type="button"
+                onClick={props.onToggleColorStrings}
+                className={`flex w-full items-center justify-between rounded-lg border px-2 py-1 text-[11px] transition ${
+                  props.colorStrings ? btnActive : btnInactive
+                }`}
+              >
+                <span className="flex items-center gap-1.5">
+                  <Palette className="h-3.5 w-3.5" />
+                  Colorear strings (S1–S5)
+                </span>
+                <span>{props.colorStrings ? 'ON' : 'OFF'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={props.onToggleEnergyFlow}
+                className={`flex w-full items-center justify-between rounded-lg border px-2 py-1 text-[11px] transition ${
+                  props.showEnergyFlow ? btnActive : btnInactive
+                }`}
+              >
+                <span className="flex items-center gap-1.5">
+                  <Activity className="h-3.5 w-3.5" />
+                  Flujo de energía
+                </span>
+                <span>{props.showEnergyFlow ? 'ON' : 'OFF'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={props.onTogglePvLabels}
+                className={`flex w-full items-center justify-between rounded-lg border px-2 py-1 text-[11px] transition ${
+                  props.showPvLabels ? btnActive : btnInactive
+                }`}
+              >
+                <span className="flex items-center gap-1.5">
+                  <Tag className="h-3.5 w-3.5" />
+                  Etiquetas PV
+                </span>
+                <span>{props.showPvLabels ? 'ON' : 'OFF'}</span>
+              </button>
+            </div>
+          </section>
+        )}
 
         {/* 3. Inspección solar y de cubierta */}
         <section className={`rounded-xl border p-2.5 ${sectionBg}`}>

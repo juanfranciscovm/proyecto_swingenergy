@@ -1,13 +1,17 @@
 import { useEffect, useMemo } from 'react';
 import {
   createAsphaltTexture,
+  createBatteryLabelTexture,
   createBrickTextures,
   createChainLinkTexture,
   createInteriorCeramicTextures,
+  createInverterLcdTexture,
   createOchreEarthTextures,
   createPalmTrunkTextures,
   createRoofTileTextures,
   createSmoothConcreteTextures,
+  createSolarBacksheetTexture,
+  createSolarPanelTexture,
   createVenezuelaFlagTexture,
   createWashedPebbleTextures,
   createWoodSoffitTextures,
@@ -29,6 +33,15 @@ function buildAllTextures() {
     chainLink: createChainLinkTexture(18, 1.2),
     flag: createVenezuelaFlagTexture(),
     palmTrunk: createPalmTrunkTextures(),
+    solarPanel: createSolarPanelTexture(),
+    solarBacksheet: createSolarBacksheetTexture(),
+    inverterLcd: createInverterLcdTexture(),
+    batteryLabels: [
+      createBatteryLabelTexture(1),
+      createBatteryLabelTexture(2),
+      createBatteryLabelTexture(3),
+      createBatteryLabelTexture(4),
+    ],
   };
 }
 
@@ -48,6 +61,10 @@ export function useSceneTextures() {
         Object.values(cachedTextures).forEach((item) => {
           if ('dispose' in item && typeof item.dispose === 'function') {
             item.dispose();
+          } else if (Array.isArray(item)) {
+            item.forEach((sub) => {
+              if (sub && typeof sub.dispose === 'function') sub.dispose();
+            });
           } else if (item && typeof item === 'object') {
             Object.values(item).forEach((sub) => {
               if (sub && typeof sub.dispose === 'function') sub.dispose();

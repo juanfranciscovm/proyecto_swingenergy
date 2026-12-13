@@ -608,6 +608,159 @@ export function createShrubLeafTexture(): THREE.CanvasTexture {
   return configureTexture(canvas, 1, 1, true, true);
 }
 
+/** Módulo monocristalino half-cut 700 W (6 col × 22 medias filas + franja central + busbars) */
+export function createSolarPanelTexture(): THREE.CanvasTexture {
+  const w = 512;
+  const h = 1024;
+  const [canvas, ctx] = makeCanvas(w, h);
+  const rand = seededRandom(1201);
+
+  // Fondo backsheet blanco/gris muy claro visible en los intersticios
+  ctx.fillStyle = '#d7dde4';
+  ctx.fillRect(0, 0, w, h);
+
+  const cols = 6;
+  const halfRows = 11;
+  const padX = 10;
+  const padY = 12;
+  const midGap = 14;
+  const cellGap = 3;
+
+  const usableW = w - padX * 2;
+  const halfH = (h - padY * 2 - midGap) / 2;
+  const cw = (usableW - cellGap * (cols - 1)) / cols;
+  const ch = (halfH - cellGap * (halfRows - 1)) / halfRows;
+
+  const drawHalf = (startY: number) => {
+    for (let r = 0; r < halfRows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const x = padX + c * (cw + cellGap);
+        const y = startY + r * (ch + cellGap);
+        const shade = Math.floor((rand() - 0.5) * 10);
+        ctx.fillStyle = `rgb(${11 + shade}, ${26 + shade}, ${46 + shade * 1.4})`;
+
+        // Celda con esquinas ligeramente achaflanadas
+        const cut = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(x + cut, y);
+        ctx.lineTo(x + cw - cut, y);
+        ctx.lineTo(x + cw, y + cut);
+        ctx.lineTo(x + cw, y + ch - cut);
+        ctx.lineTo(x + cw - cut, y + ch);
+        ctx.lineTo(x + cut, y + ch);
+        ctx.lineTo(x, y + ch - cut);
+        ctx.lineTo(x, y + cut);
+        ctx.closePath();
+        ctx.fill();
+
+        // Finos busbars plateados verticales
+        ctx.fillStyle = 'rgba(195, 212, 232, 0.28)';
+        for (let b = 1; b <= 5; b++) {
+          const bx = x + (cw * b) / 6;
+          ctx.fillRect(bx, y + 1, 0.9, ch - 2);
+        }
+      }
+    }
+  };
+
+  drawHalf(padY);
+  drawHalf(padY + halfH + midGap);
+
+  // Barra colectora central plateada
+  ctx.fillStyle = '#aeb8c4';
+  ctx.fillRect(padX, padY + halfH + 4, usableW, midGap - 8);
+
+  return configureTexture(canvas, 1, 1, true, true);
+}
+
+/** Backsheet gris claro trasero con rejilla sutil */
+export function createSolarBacksheetTexture(): THREE.CanvasTexture {
+  const w = 256;
+  const h = 512;
+  const [canvas, ctx] = makeCanvas(w, h);
+  ctx.fillStyle = '#e2e6eb';
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = '#cbd2da';
+  ctx.lineWidth = 1.5;
+  const cols = 6;
+  const rows = 12;
+  for (let c = 1; c < cols; c++) {
+    const x = (w * c) / cols;
+    ctx.beginPath();
+    ctx.moveTo(x, 8);
+    ctx.lineTo(x, h - 8);
+    ctx.stroke();
+  }
+  for (let r = 1; r < rows; r++) {
+    const y = (h * r) / rows;
+    ctx.beginPath();
+    ctx.moveTo(8, y);
+    ctx.lineTo(w - 8, y);
+    ctx.stroke();
+  }
+  return configureTexture(canvas, 1, 1, true, true);
+}
+
+/** Pantalla LCD retroiluminada del inversor híbrido 12 kW */
+export function createInverterLcdTexture(): THREE.CanvasTexture {
+  const w = 256;
+  const h = 192;
+  const [canvas, ctx] = makeCanvas(w, h);
+
+  ctx.fillStyle = '#072238';
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(4, 4, w - 8, h - 8);
+
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 24px monospace';
+  ctx.fillText('HYBRID 12 kW', 18, 38);
+
+  ctx.fillStyle = '#e0f2fe';
+  ctx.font = 'bold 17px monospace';
+  ctx.fillText('PV: 10.5 kWp (5x3S)', 18, 76);
+  ctx.fillText('BAT: 48V 300Ah (4S)', 18, 110);
+
+  ctx.fillStyle = '#4ade80';
+  ctx.font = 'bold 20px monospace';
+  ctx.fillText('AC: ON  ·  14.4 kWh', 18, 154);
+
+  return configureTexture(canvas, 1, 1, true, true);
+}
+
+/** Etiqueta superior de batería LiFePO4 12V 300Ah */
+export function createBatteryLabelTexture(index: number): THREE.CanvasTexture {
+  const w = 256;
+  const h = 192;
+  const [canvas, ctx] = makeCanvas(w, h);
+
+  ctx.fillStyle = '#1e242c';
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(6, 6, w - 12, h - 12);
+
+  ctx.fillStyle = '#f59e0b';
+  ctx.font = 'bold 34px sans-serif';
+  ctx.fillText(`B${index}`, 22, 50);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 22px monospace';
+  ctx.fillText('12V 300Ah', 90, 48);
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '18px monospace';
+  ctx.fillText('LiFePO4 · 3.84 kWh', 22, 98);
+
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 15px monospace';
+  ctx.fillText('SERIE 4S · 48V BANK', 22, 146);
+
+  return configureTexture(canvas, 1, 1, true, true);
+}
+
 function drawStar(
   ctx: CanvasRenderingContext2D,
   cx: number,

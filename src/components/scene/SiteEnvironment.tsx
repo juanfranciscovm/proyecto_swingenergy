@@ -1,11 +1,13 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { BUILDING_CONFIG } from '../../config/buildingConfig';
+import { PV_CONFIG } from '../../config/pvConfig';
 import { useSceneTextures } from '../../utils/useSceneTextures';
 import { PalmTree } from './PalmTree';
 
 interface SiteEnvironmentProps {
   showVegetation: boolean;
+  showBatteryPitHole?: boolean;
 }
 
 /**
@@ -76,25 +78,44 @@ function makeArcRingShape(
   return s;
 }
 
+function makeBatteryPitHolePath(): THREE.Path {
+  const { pitX, pitZ, innerX, innerZ } = PV_CONFIG.batteryPit;
+  const x0 = pitX - innerX / 2;
+  const x1 = pitX + innerX / 2;
+  const y0 = -(pitZ + innerZ / 2);
+  const y1 = -(pitZ - innerZ / 2);
+
+  // Winding CW en Shape 2D (opuesto al contorno exterior CCW)
+  const hole = new THREE.Path();
+  hole.moveTo(x0, y0);
+  hole.lineTo(x0, y1);
+  hole.lineTo(x1, y1);
+  hole.lineTo(x1, y0);
+  hole.closePath();
+  return hole;
+}
+
 /**
- * Terreno de tierra ocre rojizo y plano periférico extendido,
- * ambos con el hueco real del anfiteatro recortado para no tapar el foso.
+ * Terreno de tierra ocre rojizo y plano periférico extendido.
+ * Memoriza dos geometrías (Base vs PV con fosa de baterías) para cambio instantáneo sin Z-fighting.
  */
 function PatioEarthGround({
   earthTextures,
+  showBatteryPitHole,
 }: {
   earthTextures: { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture };
+  showBatteryPitHole: boolean;
 }) {
   const { amphitheater, groundWidth, groundDepth } = BUILDING_CONFIG.site;
 
-  const { patioGeo, horizonGeo } = useMemo(() => {
+  const { patioBase, patioPv, horizonBase, horizonPv } = useMemo(() => {
     const pitPts = buildAmphitheaterPitPoints(
       amphitheater.centerX,
       amphitheater.centerZ,
       amphitheater.yaw
     );
 
-    const buildRectWithHole = (w: number, d: number) => {
+    const buildRectWithHoles = (w: number, d: number, withBatteryPit: boolean) => {
       const hw = w / 2;
       const hd = d / 2;
       const shape = new THREE.Shape();
@@ -104,18 +125,26 @@ function PatioEarthGround({
       shape.lineTo(-hw, hd);
       shape.closePath();
       shape.holes.push(makePitHolePath(pitPts));
+      if (withBatteryPit) {
+        shape.holes.push(makeBatteryPitHolePath());
+      }
       return new THREE.ShapeGeometry(shape, 36);
     };
 
-    const pGeo = buildRectWithHole(groundWidth, groundDepth);
-    const uv = pGeo.attributes.uv;
-    for (let i = 0; i < uv.count; i++) {
-      uv.setXY(i, uv.getX(i) * 0.08, uv.getY(i) * 0.08);
-    }
+    const scalePatioUvs = (g: THREE.ShapeGeometry) => {
+      const uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) {
+        uv.setXY(i, uv.getX(i) * 0.08, uv.getY(i) * 0.08);
+      }
+      return g;
+    };
 
-    const hGeo = buildRectWithHole(240, 240);
-
-    return { patioGeo: pGeo, horizonGeo: hGeo };
+    return {
+      patioBase: scalePatioUvs(buildRectWithHoles(groundWidth, groundDepth, false)),
+      patioPv: scalePatioUvs(buildRectWithHoles(groundWidth, groundDepth, true)),
+      horizonBase: buildRectWithHoles(240, 240, false),
+      horizonPv: buildRectWithHoles(240, 240, true),
+    };
   }, [
     amphitheater.centerX,
     amphitheater.centerZ,
@@ -126,16 +155,18 @@ function PatioEarthGround({
 
   useEffect(() => {
     return () => {
-      patioGeo.dispose();
-      horizonGeo.dispose();
+      patioBase.dispose();
+      patioPv.dispose();
+      horizonBase.dispose();
+      horizonPv.dispose();
     };
-  }, [patioGeo, horizonGeo]);
+  }, [patioBase, patioPv, horizonBase, horizonPv]);
 
   return (
     <group>
-      {/* Plano periférico amplio con el mismo hueco del anfiteatro */}
+      {/* Plano periférico amplio con el mismo hueco */}
       <mesh
-        geometry={horizonGeo}
+        geometry={showBatteryPitHole ? horizonPv : horizonBase}
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, -0.025, 0]}
         receiveShadow
@@ -143,7 +174,7 @@ function PatioEarthGround({
         <meshStandardMaterial color="#9b6b43" roughness={0.96} metalness={0.0} />
       </mesh>
       <mesh
-        geometry={patioGeo}
+        geometry={showBatteryPitHole ? patioPv : patioBase}
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, 0, 0]}
         receiveShadow
@@ -852,14 +883,20 @@ function LowShrub({
   );
 }
 
-export function SiteEnvironment({ showVegetation }: SiteEnvironmentProps) {
+export function SiteEnvironment({
+  showVegetation,
+  showBatteryPitHole = false,
+}: SiteEnvironmentProps) {
   const textures = useSceneTextures();
   const { street, flagpoles } = BUILDING_CONFIG.site;
 
   return (
     <group name="site-environment">
-      {/* 1. Tierra seca compactada ocre rojizo (con hueco para anfiteatro) */}
-      <PatioEarthGround earthTextures={textures.earth} />
+      {/* 1. Tierra seca compactada ocre rojizo (con hueco para anfiteatro y fosa PV opcional) */}
+      <PatioEarthGround
+        earthTextures={textures.earth}
+        showBatteryPitHole={showBatteryPitHole}
+      />
 
       {/* 2. Caminería exterior curva + tramo recto recortado en r = 5.40 m */}
       <ExteriorWalkways

@@ -271,10 +271,20 @@ export function BuildingStructure({ upperVisibility }: BuildingStructureProps) {
       envMapIntensity: 0.8,
     });
 
+    const upperInteriorMat = new THREE.MeshStandardMaterial({
+      color: '#f2efe9',
+      roughness: 0.88,
+      metalness: 0.0,
+      transparent: upperTransparent,
+      opacity: upperOpacity,
+      depthWrite: !upperTransparent,
+    });
+
     return {
       brickMat,
       upperBrickMat,
       interiorWallMat,
+      upperInteriorMat,
       baseboardMat,
       concreteMat,
       upperConcreteMat,
@@ -291,6 +301,24 @@ export function BuildingStructure({ upperVisibility }: BuildingStructureProps) {
   const gfTop = heights.groundFloorCeilingY; // 2.90
   const ufBot = heights.upperFloorY; // 3.10
   const ufTop = heights.eaveY; // 6.10
+
+  // Muro sólido continuo de fachada sur planta alta con UVs proporcionales (sin estiramiento)
+  const upperSouthWallGeo = useMemo(() => {
+    const w = horizontalWing.xMax - horizontalWing.xMin; // 19.2
+    const h = ufTop - ufBot; // 3.0
+    const g = new THREE.BoxGeometry(w, h, tExt);
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setX(i, uv.getX(i) * 2.4);
+    }
+    return g;
+  }, [horizontalWing.xMax, horizontalWing.xMin, ufTop, ufBot, tExt]);
+
+  useEffect(() => {
+    return () => {
+      upperSouthWallGeo.dispose();
+    };
+  }, [upperSouthWallGeo]);
 
   // Posiciones de columnas del pasillo techado (fachada oeste ala vertical, x = +2.2)
   const walkwayColumnsZ = [-7.8, -5.0, -2.2, 0.4];
@@ -879,56 +907,26 @@ export function BuildingStructure({ upperVisibility }: BuildingStructureProps) {
             roughness={0.1}
           />
 
-          {/* --- Fachada Sur Planta Alta (z = +8.0, x = -9.6 .. +9.6) --- */}
-          <BoxBounds
-            x1={-9.6}
-            x2={9.6}
-            y1={ufBot}
-            y2={upperRibbonWindow.yMin}
-            z1={8.0 - tExt}
-            z2={8.0}
-            material={materials.upperBrickMat}
-          />
-          <BoxBounds
-            x1={-9.6}
-            x2={9.6}
-            y1={upperRibbonWindow.yMax}
-            y2={ufTop}
-            z1={8.0 - tExt}
-            z2={8.0}
-            material={materials.upperBrickMat}
-          />
-          <BoxBounds
-            x1={-9.6}
-            x2={-9.0}
-            y1={upperRibbonWindow.yMin}
-            y2={upperRibbonWindow.yMax}
-            z1={8.0 - tExt}
-            z2={8.0}
-            material={materials.upperBrickMat}
-          />
-          <BoxBounds
-            x1={9.0}
-            x2={9.6}
-            y1={upperRibbonWindow.yMin}
-            y2={upperRibbonWindow.yMax}
-            z1={8.0 - tExt}
-            z2={8.0}
-            material={materials.upperBrickMat}
-          />
-          <WindowUnit
+          {/* --- Fachada Sur Planta Alta (z = +8.0, x = -9.6 .. +9.6): muro ciego sólido continuo --- */}
+          <mesh
             position={[
-              0,
-              (upperRibbonWindow.yMin + upperRibbonWindow.yMax) / 2,
+              (horizontalWing.xMin + horizontalWing.xMax) / 2,
+              (ufBot + ufTop) / 2,
               8.0 - tExt / 2,
             ]}
-            width={18.0}
-            height={upperRibbonWindow.yMax - upperRibbonWindow.yMin}
-            panes={11}
-            glassColor="#223b54"
-            glassOpacity={upperTransparent ? 0.25 : 0.78}
-            metalness={0.45}
-            roughness={0.1}
+            geometry={upperSouthWallGeo}
+            material={materials.upperBrickMat}
+            castShadow
+            receiveShadow
+          />
+          <BoxBounds
+            x1={horizontalWing.xMin + tExt}
+            x2={horizontalWing.xMax - tExt}
+            y1={ufBot}
+            y2={ufTop}
+            z1={8.0 - tExt - 0.012}
+            z2={8.0 - tExt}
+            material={materials.upperInteriorMat}
           />
 
           {/* --- Fachada Este Planta Alta (x = +9.6, z = -8.0 .. +8.0) --- */}
